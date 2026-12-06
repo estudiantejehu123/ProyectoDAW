@@ -1,13 +1,17 @@
-(() => {
+(function () {
+    // Los formularios se buscan por el id que tienen en formulario.php.
     const filterForm = document.querySelector('#filter-form');
     const profileForm = document.querySelector('#profile-form');
 
+    // El mensaje queda junto al campo y aria-invalid indica el error a un lector de pantalla.
     function showError(id, message, controls = []) {
         const output = document.getElementById(id);
         if (output) {
             output.textContent = message;
         }
-        controls.forEach((control) => control.setAttribute('aria-invalid', 'true'));
+        for (const control of controls) {
+            control.setAttribute('aria-invalid', 'true');
+        }
     }
 
     function clearError(id, controls = []) {
@@ -15,10 +19,14 @@
         if (output) {
             output.textContent = '';
         }
-        controls.forEach((control) => control.removeAttribute('aria-invalid'));
+        for (const control of controls) {
+            control.removeAttribute('aria-invalid');
+        }
     }
 
+    // Explorador. Los filtros correctos se envían a procesar.php.
     if (filterForm) {
+        // Cada código que devuelve PHP indica dónde están el mensaje y sus campos.
         const filterErrors = {
             sexo: ['error-sexo', 'input[name="sexo[]"]'],
             grupo_edad: ['error-grupo-edad', 'input[name="grupo_edad[]"]'],
@@ -35,30 +43,32 @@
         const serverErrorConfig = filterErrors[serverError];
         if (serverErrorConfig) {
             const [errorId, selector] = serverErrorConfig;
-            const controls = selector ? [...filterForm.querySelectorAll(selector)] : [];
-            if (!document.getElementById(errorId)?.textContent) {
-                showError(errorId, 'Revisa el campo indicado e inténtalo de nuevo.', controls);
-            } else {
-                controls.forEach((control) => control.setAttribute('aria-invalid', 'true'));
+            const controls = selector ? filterForm.querySelectorAll(selector) : [];
+            const mensaje = document.getElementById(errorId).textContent;
+            showError(errorId, mensaje || 'Revisa el campo indicado e inténtalo de nuevo.', controls);
+            if (controls.length > 0) {
+                controls[0].focus();
             }
-            controls[0]?.focus();
         }
 
-        const clearFilterErrors = () => {
-            Object.values(filterErrors).forEach(([errorId, selector]) => {
-                const controls = selector ? [...filterForm.querySelectorAll(selector)] : [];
+        function clearFilterErrors() {
+            for (const [errorId, selector] of Object.values(filterErrors)) {
+                const controls = selector ? filterForm.querySelectorAll(selector) : [];
                 clearError(errorId, controls);
-            });
-        };
+            }
+        }
 
-        filterForm.addEventListener('submit', (event) => {
+        filterForm.addEventListener('submit', function (event) {
             clearFilterErrors();
             let firstInvalid = null;
-            const fail = (id, message, controls) => {
+            function fail(id, message, controls) {
                 showError(id, message, controls);
-                firstInvalid ??= controls[0] ?? null;
-            };
+                if (firstInvalid === null) {
+                    firstInvalid = controls[0];
+                }
+            }
 
+            // Los límites coinciden con los del formulario y la validación de PHP.
             const ranges = [
                 {
                     min: document.getElementById('actividad-min'),
@@ -75,21 +85,28 @@
                     label: 'tiempo sentado (0 a 24 horas)'
                 }
             ];
-            ranges.forEach(({ min, max, limit, error, label }) => {
+            for (const { min, max, limit, error, label } of ranges) {
                 const controls = [min, max];
-                const invalidNumber = controls.find((control) =>
-                    control.value !== '' &&
-                    (!control.validity.valid ||
-                        !Number.isFinite(Number(control.value)) ||
-                        Number(control.value) > limit)
-                );
+                let invalidNumber = null;
+                for (const control of controls) {
+                    if (control.value === '') {
+                        continue;
+                    }
+
+                    const valor = Number(control.value);
+                    if (!control.validity.valid || !Number.isFinite(valor) || valor > limit) {
+                        invalidNumber = control;
+                        break;
+                    }
+                }
                 if (invalidNumber) {
                     fail(error, `Introduce un valor de ${label}.`, [invalidNumber]);
                 } else if (min.value !== '' && max.value !== '' && Number(min.value) > Number(max.value)) {
                     fail(error, 'El valor Desde no puede ser mayor que Hasta.', controls);
                 }
-            });
+            }
 
+            // El grupo, el alimento y los días de consumo forman un solo filtro.
             const group = document.getElementById('grupo-alimento');
             const food = document.getElementById('alimento');
             const frequency = document.getElementById('frecuencia-minima');
@@ -106,13 +123,14 @@
                 fail('error-frecuencia', 'La frecuencia mínima debe ser un número entero de 0 a 7 días.', [frequency]);
             }
 
+            // Solo se cancela el envío si algún campo necesita corregirse.
             if (firstInvalid) {
                 event.preventDefault();
                 firstInvalid.focus();
             }
         });
 
-        filterForm.addEventListener('input', (event) => {
+        filterForm.addEventListener('input', function (event) {
             const target = event.target;
             if (!(target instanceof HTMLElement)) {
                 return;
@@ -131,11 +149,12 @@
             }
         });
 
-        filterForm.addEventListener('reset', () => {
+        filterForm.addEventListener('reset', function () {
             window.setTimeout(clearFilterErrors, 0);
         });
     }
 
+    // Mi perfil. El navegador calcula el IMC a partir del peso y la estatura.
     if (profileForm) {
         const profileFields = [
             { input: document.getElementById('perfil-sexo'), error: 'error-perfil-sexo' },
@@ -147,25 +166,30 @@
         const categoryOutput = document.getElementById('imc-clasificacion');
         const statusOutput = document.getElementById('profile-status');
 
-        const clearProfileResult = (changed = false) => {
+        function clearProfileResult(changed = false) {
             bmiOutput.textContent = 'No disponible';
             categoryOutput.textContent = 'Clasificación: No disponible';
             statusOutput.textContent = changed ? 'Los datos cambiaron; vuelve a calcular.' : '';
-        };
+        }
 
-        const clearProfileErrors = () => {
-            profileFields.forEach(({ input, error }) => clearError(error, [input]));
-        };
+        function clearProfileErrors() {
+            for (const field of profileFields) {
+                clearError(field.error, [field.input]);
+            }
+        }
 
-        profileForm.addEventListener('submit', (event) => {
+        profileForm.addEventListener('submit', function (event) {
+            // preventDefault mantiene los datos del perfil en esta página.
             event.preventDefault();
             clearProfileErrors();
             clearProfileResult();
             let firstInvalid = null;
-            const fail = (field, message) => {
+            function fail(field, message) {
                 showError(field.error, message, [field.input]);
-                firstInvalid ??= field.input;
-            };
+                if (firstInvalid === null) {
+                    firstInvalid = field.input;
+                }
+            }
             const [sex, age, weight, height] = profileFields;
 
             if (!['H', 'M'].includes(sex.input.value)) {
@@ -192,6 +216,7 @@
                 return;
             }
 
+            // IMC = peso en kg dividido entre la estatura en metros al cuadrado.
             const heightInMeters = heightValue / 100;
             const bmi = weightValue / (heightInMeters * heightInMeters);
             if (!Number.isFinite(bmi)) {
@@ -214,24 +239,22 @@
             statusOutput.textContent = 'La referencia del grupo permanece no disponible hasta validar los datos.';
         });
 
-        profileForm.addEventListener('input', (event) => {
-            const field = profileFields.find(({ input }) => input === event.target);
-            if (field) {
-                clearError(field.error, [field.input]);
-                clearProfileResult(true);
+        // Si se cambia un dato, el cálculo anterior deja de corresponder al perfil.
+        function actualizarPerfil(event) {
+            for (const field of profileFields) {
+                if (field.input === event.target) {
+                    clearError(field.error, [field.input]);
+                    clearProfileResult(true);
+                    return;
+                }
             }
-        });
+        }
 
-        profileForm.addEventListener('change', (event) => {
-            const field = profileFields.find(({ input }) => input === event.target);
-            if (field) {
-                clearError(field.error, [field.input]);
-                clearProfileResult(true);
-            }
-        });
+        profileForm.addEventListener('input', actualizarPerfil);
+        profileForm.addEventListener('change', actualizarPerfil);
 
-        profileForm.addEventListener('reset', () => {
-            window.setTimeout(() => {
+        profileForm.addEventListener('reset', function () {
+            window.setTimeout(function () {
                 clearProfileErrors();
                 clearProfileResult();
             }, 0);

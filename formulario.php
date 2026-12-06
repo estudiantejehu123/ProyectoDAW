@@ -1,9 +1,26 @@
 <?php
+require_once __DIR__ . '/src/FiltrosConsulta.php';
+require_once __DIR__ . '/src/ConexionMariaDb.php';
+require_once __DIR__ . '/src/RepositorioIndicadores.php';
+
+// Las sugerencias de alimentos se leen de MariaDB al abrir el Explorador.
+$catalogoAlimentos = [];
+try {
+    $conexion = ConexionMariaDb::abrir();
+    $repositorio = new RepositorioIndicadores($conexion);
+    $catalogoAlimentos = $repositorio->catalogoAlimentos();
+} catch (RuntimeException $error) {
+    // El formulario puede abrir aunque el catálogo esté temporalmente fuera de servicio.
+    error_log($error->getMessage());
+}
+$gruposAlimentos = array_unique(array_column($catalogoAlimentos, 'grupo'));
+
+// procesar.php devuelve un código de error. Solo se muestran los mensajes definidos aquí.
 $serverErrors = [
     'metodo' => 'No se pudo validar el envío. Vuelve a intentarlo.',
     'sexo' => 'Revisa la selección de sexo.',
     'grupo_edad' => 'Revisa la selección de edad.',
-    'estrato' => 'Revisa la selección de estrato.',
+    'estrato' => 'Revisa la selección de niveles del contexto de residencia.',
     'categoria_imc' => 'Revisa la selección de categorías de IMC.',
     'actividad' => 'Revisa el intervalo de actividad física.',
     'sedentarismo' => 'Revisa el intervalo de tiempo sentado.',
@@ -49,13 +66,14 @@ if (!is_string($serverError) || !array_key_exists($serverError, $serverErrors)) 
         <section class="page-intro" id="explorador">
             <p class="eyebrow">Consulta de indicadores</p>
             <h1>Explorador estadístico</h1>
-            <p class="coverage">CDMX · Adultos de 20 años o más · ENSANUT 2018 · Prototipo sin datos reales</p>
+            <p class="coverage">CDMX · Adultos de 20 años o más · ENSANUT 2018</p>
         </section>
 
         <div class="explorer-layout">
             <section class="panel filter-panel" aria-labelledby="filters-title">
                 <h2 id="filters-title">Filtros del grupo</h2>
                 <p class="form-intro">Sin selección se conserva Todos o Sin restricción, según el filtro.</p>
+                <!-- El Explorador envía los filtros por POST. JavaScript presenta los errores junto al campo. -->
                 <form id="filter-form" action="procesar.php" method="post" novalidate data-server-error="<?= htmlspecialchars($serverError, ENT_QUOTES, 'UTF-8') ?>">
                     <p class="field-error form-error" id="error-general" role="alert"><?= $serverError === 'metodo' ? htmlspecialchars($serverErrors[$serverError], ENT_QUOTES, 'UTF-8') : '' ?></p>
 
@@ -81,16 +99,17 @@ if (!is_string($serverError) || !array_key_exists($serverError, $serverErrors)) 
                     </fieldset>
 
                     <fieldset class="filter-group" aria-describedby="ayuda-estrato error-estrato">
-                        <legend>Estrato</legend>
+                        <legend>Contexto de la zona de residencia</legend>
+                        <p class="field-help" id="ayuda-estrato">ENSANUT agrupa las zonas según las características de sus habitantes, de las viviendas y de su equipamiento. Deja las casillas vacías para incluir todos los niveles.</p>
                         <div class="choice-list choice-grid">
-                            <?php foreach (['1', '2', '3', '4'] as $estrato): ?>
-                                <label class="choice"><input type="checkbox" name="estrato[]" value="<?= $estrato ?>"> Estrato <?= $estrato ?></label>
+                            <?php foreach (FiltrosConsulta::NIVELES_CONTEXTO_RESIDENCIA as $codigo => $nivel): ?>
+                                <label class="choice"><input type="checkbox" name="estrato[]" value="<?= $codigo ?>"> <?= htmlspecialchars($nivel, ENT_QUOTES, 'UTF-8') ?></label>
                             <?php endforeach; ?>
                         </div>
-                        <small class="field-help" id="ayuda-estrato">Todos si no eliges una opción.</small>
                         <p class="field-error" id="error-estrato" role="alert"><?= $serverError === 'estrato' ? htmlspecialchars($serverErrors[$serverError], ENT_QUOTES, 'UTF-8') : '' ?></p>
                     </fieldset>
 
+                    <!-- La categoría de IMC se usa para elegir las filas visibles de resultados. -->
                     <fieldset class="filter-group" aria-describedby="ayuda-imc error-categoria-imc">
                         <legend>Categorías visibles de IMC</legend>
                         <div class="choice-list">
@@ -137,14 +156,24 @@ if (!is_string($serverError) || !array_key_exists($serverError, $serverErrors)) 
 
                     <fieldset class="filter-group" aria-describedby="ayuda-alimento error-alimento error-frecuencia">
                         <legend>Alimento / frecuencia</legend>
-                        <p class="field-help" id="ayuda-alimento">El catálogo de grupos y alimentos está pendiente de validación; introduce los nombres que buscas.</p>
+                        <p class="field-help" id="ayuda-alimento">Usa las sugerencias del catálogo ENSANUT para elegir el grupo y el alimento.</p>
                         <div class="field">
                             <label for="grupo-alimento">Grupo de alimentos</label>
-                            <input id="grupo-alimento" name="grupo_alimento" type="text" maxlength="100" autocomplete="off" aria-describedby="ayuda-alimento error-alimento">
+                            <input id="grupo-alimento" name="grupo_alimento" type="text" maxlength="100" list="grupos-alimentos" autocomplete="off" aria-describedby="ayuda-alimento error-alimento">
+                            <datalist id="grupos-alimentos">
+                                <?php foreach ($gruposAlimentos as $grupo): ?>
+                                    <option value="<?= htmlspecialchars($grupo, ENT_QUOTES, 'UTF-8') ?>"></option>
+                                <?php endforeach; ?>
+                            </datalist>
                         </div>
                         <div class="field">
                             <label for="alimento">Alimento</label>
-                            <input id="alimento" name="alimento" type="text" maxlength="100" autocomplete="off" aria-describedby="ayuda-alimento error-alimento">
+                            <input id="alimento" name="alimento" type="text" maxlength="160" list="alimentos" autocomplete="off" aria-describedby="ayuda-alimento error-alimento">
+                            <datalist id="alimentos">
+                                <?php foreach ($catalogoAlimentos as $entrada): ?>
+                                    <option value="<?= htmlspecialchars($entrada['alimento'], ENT_QUOTES, 'UTF-8') ?>" label="<?= htmlspecialchars($entrada['grupo'], ENT_QUOTES, 'UTF-8') ?>"></option>
+                                <?php endforeach; ?>
+                            </datalist>
                         </div>
                         <div class="field">
                             <label for="frecuencia-minima">Frecuencia mínima (días, de 0 a 7)</label>
@@ -172,30 +201,16 @@ if (!is_string($serverError) || !array_key_exists($serverError, $serverErrors)) 
                 </form>
             </section>
 
-            <aside class="results-preview" aria-label="Estado de los indicadores">
-                <div class="metric-grid">
-                    <article class="metric-card">
-                        <h3>Exceso de peso</h3>
-                        <p>Pendiente</p>
-                    </article>
-                    <article class="metric-card">
-                        <h3>IMC promedio</h3>
-                        <p>Pendiente</p>
-                    </article>
-                    <article class="metric-card">
-                        <h3>Muestra válida</h3>
-                        <p>n pendiente</p>
-                    </article>
-                </div>
+            <aside>
                 <section class="panel results-placeholder">
                     <h2>Resultados de la consulta</h2>
-                    <p class="notice notice-info">No disponible hasta contar con una carga validada. No se muestran cifras ilustrativas como resultados.</p>
-                    <p>Al aplicar filtros, la tabla y las visualizaciones deben indicar los filtros activos, el universo y el tamaño de muestra válido.</p>
-                    <a class="button button-secondary" href="resultados.php">Ir a Visualizaciones</a>
+                    <p>Al aplicar los filtros verás el tamaño de la muestra válida, el IMC promedio y la distribución del grupo seleccionado.</p>
+                    <a class="button button-secondary" href="resultados.php">Consultar la muestra completa</a>
                 </section>
             </aside>
         </div>
 
+        <!-- Mi perfil calcula el IMC en JavaScript con los datos escritos en esta página. -->
         <section class="profile-section" id="perfil" aria-labelledby="profile-title">
             <div class="section-heading">
                 <p class="eyebrow">Mi perfil</p>
@@ -241,7 +256,7 @@ if (!is_string($serverError) || !array_key_exists($serverError, $serverErrors)) 
                     <p>IMC del perfil</p>
                     <output id="imc-valor">No disponible</output>
                     <p id="imc-clasificacion" class="result-category">Clasificación: No disponible</p>
-                    <p>Referencia del grupo: <strong>No disponible</strong></p>
+                    <p><a href="resultados.php">Consultar el IMC promedio de la muestra</a></p>
                     <p>El promedio no es una meta de peso.</p>
                     <p class="field-help">Los datos del formulario no se guardan.</p>
                     <p id="profile-status" class="field-error" role="status"></p>
@@ -256,7 +271,7 @@ if (!is_string($serverError) || !array_key_exists($serverError, $serverErrors)) 
                 <span class="brand-mark" aria-hidden="true">+</span>
                 <span>Health<span class="brand-accent">Tech</span></span>
             </a>
-            <p>Fuente prevista: ENSANUT 2018.</p>
+            <p>Fuente ENSANUT 2018.</p>
             <p><a href="index.php#ayuda">Ayuda y limitaciones</a></p>
         </div>
     </footer>

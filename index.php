@@ -27,25 +27,26 @@
     </header>
 
     <main id="contenido">
+        <!-- La página de inicio dirige al Explorador y a la calculadora de IMC. -->
         <section class="home-hero">
             <div class="container">
                 <p class="eyebrow">Sistema web de análisis de nutrición</p>
                 <h1>Portal de análisis de nutrición</h1>
-                <p class="lead">Consulta indicadores de sobrepeso y obesidad y explora asociaciones por sexo, edad, estrato y hábitos registrados.</p>
+                <p class="lead">Consulta indicadores de sobrepeso y obesidad y explora asociaciones por sexo, edad, contexto de la zona de residencia y hábitos registrados.</p>
                 <p class="coverage">CDMX · Adultos de 20 años o más · ENSANUT 2018</p>
-                <p class="notice notice-info">Prototipo sin datos reales. La edición 2018 corresponde a un levantamiento de 2018–2019 y no describe la situación actual.</p>
+                <p class="notice notice-info">Los resultados describen la muestra de ENSANUT 2018–2019 para la Ciudad de México.</p>
 
                 <div class="home-actions">
                     <article class="action-card">
                         <span class="card-icon" aria-hidden="true">01</span>
                         <h2>Explorar datos</h2>
-                        <p>Define filtros y consulta indicadores y tablas cuando exista una carga validada.</p>
+                        <p>Define filtros y consulta la distribución de IMC y los indicadores del grupo.</p>
                         <a class="button button-primary" href="formulario.php#explorador">Abrir módulo</a>
                     </article>
                     <article class="action-card">
                         <span class="card-icon" aria-hidden="true">02</span>
                         <h2>Comparar mi perfil</h2>
-                        <p>Calcula un IMC ilustrativo. La referencia del grupo permanece no disponible hasta validar los datos.</p>
+                        <p>Calcula tu IMC y consulta su categoría.</p>
                         <a class="button button-secondary" href="formulario.php#perfil">Abrir módulo</a>
                     </article>
                 </div>
@@ -90,15 +91,15 @@
                 </div>
                 <div class="info-grid">
                     <article class="info-card">
-                        <h3>Datos pendientes</h3>
-                        <p>Los indicadores, tamaños de muestra y referencias poblacionales se mostrarán como Pendiente o No disponible hasta contar con una carga y validación reproducibles.</p>
+                        <h3>Tamaño de muestra</h3>
+                        <p>La consulta indica cuántas personas tienen IMC válido. Cada indicador por categoría muestra su propio número de respuestas válidas.</p>
                     </article>
                     <article class="info-card">
                         <h3>Indicador de IMC</h3>
                         <p>El IMC es una referencia general, no un diagnóstico ni una meta individual. La categoría se determina con el valor calculado antes de redondear.</p>
                     </article>
                 </div>
-                <p class="source-note">Fuente prevista: ENSANUT 2018. Revisa la cobertura, los filtros activos y las limitaciones antes de interpretar una comparación.</p>
+                <p class="source-note">Fuente ENSANUT 2018. La consulta presenta resultados de la muestra sin ponderar.</p>
             </div>
         </section>
     </main>

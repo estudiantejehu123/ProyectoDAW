@@ -1,0 +1,4 @@
+config/local.php
+database/generated/
+__pycache__/
+*.pyc
